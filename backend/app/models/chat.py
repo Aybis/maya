@@ -27,7 +27,7 @@ class ChatMessage(Base):
     conversation_id = Column(String(36), ForeignKey("conversations.id", ondelete="CASCADE"), nullable=False)
     role = Column(String(20), nullable=False)  # 'user', 'assistant', 'system'
     content = Column(Text, nullable=False)
-    metadata = Column(JSON, nullable=True)  # Model used, provider, tokens, etc.
+    message_metadata = Column(JSON, nullable=True)  # Model used, provider, tokens, etc.
     created_at = Column(DateTime, server_default=func.now())
 
     conversation = relationship("Conversation", back_populates="messages")

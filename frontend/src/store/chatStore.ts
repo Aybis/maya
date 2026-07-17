@@ -27,7 +27,7 @@ interface ChatStore {
   conversations: Conversation[]
   currentConversationId: string | null
   addConversation: (conversation: Conversation) => void
-  setCurrentConversation: (id: string) => void
+  setCurrentConversation: (id: string | null) => void
 
   // Messages
   addMessage: (conversationId: string, message: Message) => void
@@ -49,11 +49,13 @@ export const useChatStore = create<ChatStore>((set, get) => ({
   isLoading: false,
 
   addConversation: (conversation: Conversation) =>
-    set((state) => ({
-      conversations: [...state.conversations, conversation],
-    })),
+    set((state) =>
+      state.conversations.some((c) => c.id === conversation.id)
+        ? state
+        : { conversations: [...state.conversations, conversation] }
+    ),
 
-  setCurrentConversation: (id: string) =>
+  setCurrentConversation: (id: string | null) =>
     set({ currentConversationId: id }),
 
   addMessage: (conversationId: string, message: Message) =>

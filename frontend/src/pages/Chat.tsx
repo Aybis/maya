@@ -9,7 +9,8 @@ import { apiClient } from '../services/api'
 const Chat = () => {
   const navigate = useNavigate()
   const [user, setUser] = useState<any>(null)
-  const { currentConversationId, setCurrentConversation, conversations, addConversation } = useChatStore()
+  const { currentConversationId, setCurrentConversation, conversations, addConversation, setLLMConfig } =
+    useChatStore()
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -18,8 +19,25 @@ const Chat = () => {
       const parsedUser = JSON.parse(userData)
       setUser(parsedUser)
       loadConversations(parsedUser.id)
+      loadActiveLLMConfig(parsedUser.id)
     }
   }, [])
+
+  // Zustand store isn't persisted, so re-hydrate the active LLM config on refresh
+  // (it may already be saved server-side even though local state reset to null).
+  const loadActiveLLMConfig = async (userId: string) => {
+    try {
+      const config = await apiClient.getActiveLLMConfig(userId)
+      setLLMConfig({
+        provider: config.provider,
+        model: config.model,
+        temperature: config.temperature,
+        maxTokens: config.max_tokens,
+      })
+    } catch {
+      // No active config yet - user needs to configure one in Settings.
+    }
+  }
 
   const loadConversations = async (userId: string) => {
     try {
@@ -41,19 +59,15 @@ const Chat = () => {
     }
   }
 
-  const createNewConversation = async () => {
-    if (!user) return
-    try {
-      const newConv = await apiClient.createConversation(user.id)
-      addConversation({
-        id: newConv.id,
-        title: newConv.title || 'New Conversation',
-        messages: [],
-      })
-      setCurrentConversation(newConv.id)
-    } catch (error) {
-      console.error('Failed to create conversation:', error)
-    }
+  // Like Claude: "New Chat" just clears the selection.
+  // The actual conversation is only created lazily on the first message send.
+  const startNewChat = () => {
+    setCurrentConversation(null)
+  }
+
+  const handleConversationCreated = (id: string, title: string) => {
+    addConversation({ id, title, messages: [] })
+    setCurrentConversation(id)
   }
 
   const handleLogout = () => {
@@ -75,7 +89,7 @@ const Chat = () => {
             <p className="text-xs text-gray-500">{user.email}</p>
           </div>
           <button
-            onClick={createNewConversation}
+            onClick={startNewChat}
             className="w-full px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 mb-2"
           >
             + New Chat
@@ -109,13 +123,11 @@ const Chat = () => {
 
       {/* Main Chat Area */}
       <div className="flex-1 flex flex-col">
-        {currentConversationId ? (
-          <ChatWindow conversationId={currentConversationId} userId={user.id} />
-        ) : (
-          <div className="flex items-center justify-center h-full text-gray-500">
-            Start a new conversation or select one from the sidebar
-          </div>
-        )}
+        <ChatWindow
+          conversationId={currentConversationId}
+          userId={user.id}
+          onConversationCreated={handleConversationCreated}
+        />
       </div>
     </div>
   )

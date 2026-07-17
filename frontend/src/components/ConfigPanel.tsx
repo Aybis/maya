@@ -169,16 +169,35 @@ const ConfigPanel = ({ userId }: ConfigPanelProps) => {
         )}
       </form>
 
-      <div className="mt-8 p-4 bg-blue-50 rounded-lg text-sm text-blue-900">
-        <p className="font-semibold mb-2">Supported Providers:</p>
-        <ul className="space-y-1 text-xs">
-          <li>• <strong>OpenAI:</strong> GPT models (gpt-4, gpt-3.5-turbo)</li>
-          <li>• <strong>Anthropic:</strong> Claude models (claude-3-opus, claude-3-sonnet)</li>
-          <li>• <strong>OpenRouter:</strong> Any model via OpenRouter</li>
-          <li>• <strong>Local:</strong> Ollama models (requires local Ollama server)</li>
-          <li>• <strong>Bedrock:</strong> AWS Bedrock models</li>
-          <li>• <strong>Google:</strong> Gemini models</li>
-        </ul>
+      <div className="mt-8 space-y-4">
+        <div className="p-4 bg-blue-50 rounded-lg text-sm text-blue-900">
+          <p className="font-semibold mb-2">Supported Providers:</p>
+          <ul className="space-y-1 text-xs">
+            <li>• <strong>OpenAI:</strong> GPT models (gpt-4, gpt-3.5-turbo)</li>
+            <li>• <strong>Anthropic:</strong> Claude models (claude-3-opus, claude-3-sonnet)</li>
+            <li>• <strong>OpenRouter:</strong> Any model via OpenRouter (see below)</li>
+            <li>• <strong>Local:</strong> Ollama models (requires local Ollama server)</li>
+            <li>• <strong>Bedrock:</strong> AWS Bedrock models</li>
+            <li>• <strong>Google:</strong> Gemini models</li>
+          </ul>
+        </div>
+
+        <div className="p-4 bg-purple-50 rounded-lg border border-purple-200">
+          <p className="font-semibold mb-3 text-purple-900 text-sm">🚀 OpenRouter Configuration</p>
+          <div className="text-xs text-purple-800 space-y-2">
+            <p><strong>Get API Key:</strong> Sign up at <a href="https://openrouter.ai" target="_blank" rel="noopener noreferrer" className="underline hover:text-purple-600">openrouter.ai</a></p>
+            <p><strong>Model Format:</strong> Use format <code className="bg-purple-100 px-1 rounded">provider/model-name</code></p>
+            <p><strong>Popular Models:</strong></p>
+            <ul className="ml-3 space-y-1 font-mono text-xs">
+              <li>• <code className="bg-purple-100 px-1 rounded">openai/gpt-4</code> - Advanced reasoning</li>
+              <li>• <code className="bg-purple-100 px-1 rounded">anthropic/claude-3-opus</code> - Long context</li>
+              <li>• <code className="bg-purple-100 px-1 rounded">meta-llama/llama-2-70b</code> - Open source</li>
+              <li>• <code className="bg-purple-100 px-1 rounded">mistralai/mistral-large</code> - Cost efficient</li>
+              <li>• <code className="bg-purple-100 px-1 rounded">google/gemini-pro</code> - Multimodal</li>
+            </ul>
+            <p><strong>Browse all models:</strong> <a href="https://openrouter.ai/docs#models" target="_blank" rel="noopener noreferrer" className="underline hover:text-purple-600">openrouter.ai/docs#models</a></p>
+          </div>
+        </div>
       </div>
     </div>
   )

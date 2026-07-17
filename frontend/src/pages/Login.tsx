@@ -64,7 +64,15 @@ const Login = () => {
         navigate('/chat')
       }
     } catch (err: any) {
-      setError(err.response?.data?.detail || 'An error occurred')
+      const detail = err.response?.data?.detail
+      if (Array.isArray(detail)) {
+        // FastAPI validation errors are a list of {msg, loc, ...} objects
+        setError(detail.map((d: any) => d.msg || JSON.stringify(d)).join(', '))
+      } else if (typeof detail === 'string') {
+        setError(detail)
+      } else {
+        setError('An error occurred')
+      }
     } finally {
       setLoading(false)
     }

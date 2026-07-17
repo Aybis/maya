@@ -1,14 +1,16 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useCallback } from 'react'
 import { useChatStore } from '../store/chatStore'
+import { apiClient } from '../services/api'
 import { WebSocketClient, WebSocketMessage } from '../services/websocket'
 import MessageBubble from './MessageBubble'
 
 interface ChatWindowProps {
-  conversationId: string
+  conversationId: string | null
   userId: string
+  onConversationCreated: (id: string, title: string) => void
 }
 
-const ChatWindow = ({ conversationId, userId }: ChatWindowProps) => {
+const ChatWindow = ({ conversationId, userId, onConversationCreated }: ChatWindowProps) => {
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
   const [streamingMessage, setStreamingMessage] = useState('')
@@ -16,37 +18,53 @@ const ChatWindow = ({ conversationId, userId }: ChatWindowProps) => {
   const [error, setError] = useState('')
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const wsClientRef = useRef<WebSocketClient | null>(null)
+  const connectedIdRef = useRef<string | null>(null)
   const { getConversationMessages, addMessage, llmConfig } = useChatStore()
 
-  const messages = getConversationMessages(conversationId)
+  const messages = conversationId ? getConversationMessages(conversationId) : []
   const token = localStorage.getItem('token') || ''
 
-  // Initialize WebSocket connection
+  const connectWebSocket = useCallback(
+    (id: string) => {
+      if (!token) return Promise.resolve()
+
+      const wsClient = new WebSocketClient(token, id)
+      wsClientRef.current = wsClient
+      connectedIdRef.current = id
+
+      return wsClient
+        .connect(
+          (message: WebSocketMessage) => handleWebSocketMessage(message, id),
+          (err: string) => {
+            setError(err)
+            console.error('WebSocket error:', err)
+          },
+          () => setWsConnected(false),
+        )
+        .then(() => setWsConnected(true))
+        .catch((e) => {
+          console.error('Failed to connect WebSocket:', e)
+          setError('Failed to connect. Please try again.')
+        })
+    },
+    [token],
+  )
+
+  // Auto-connect whenever we already have a conversation (e.g. selected from history).
+  // Skips reconnecting if handleSendMessage already connected this id manually
+  // (the lazy-create-on-first-message path below).
   useEffect(() => {
-    if (!token) return
+    if (!token || !conversationId) return
+    if (connectedIdRef.current === conversationId && wsClientRef.current) return
 
-    const wsClient = new WebSocketClient(token, conversationId)
-    wsClientRef.current = wsClient
-
-    wsClient
-      .connect(
-        (message: WebSocketMessage) => handleWebSocketMessage(message),
-        (error: string) => {
-          setError(error)
-          console.error('WebSocket error:', error)
-        },
-        () => setWsConnected(false),
-      )
-      .then(() => setWsConnected(true))
-      .catch((e) => {
-        console.error('Failed to connect WebSocket:', e)
-        setError('Failed to connect. Using fallback mode.')
-      })
+    connectWebSocket(conversationId)
 
     return () => {
-      wsClient.disconnect()
+      wsClientRef.current?.disconnect()
+      wsClientRef.current = null
+      connectedIdRef.current = null
     }
-  }, [conversationId, token])
+  }, [conversationId, token, connectWebSocket])
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -56,7 +74,7 @@ const ChatWindow = ({ conversationId, userId }: ChatWindowProps) => {
     scrollToBottom()
   }, [messages, streamingMessage])
 
-  const handleWebSocketMessage = (message: WebSocketMessage) => {
+  const handleWebSocketMessage = (message: WebSocketMessage, targetConversationId: string) => {
     switch (message.type) {
       case 'start':
         setStreamingMessage('')
@@ -75,7 +93,7 @@ const ChatWindow = ({ conversationId, userId }: ChatWindowProps) => {
           content: message.data,
           timestamp: new Date().toISOString(),
         }
-        addMessage(conversationId, assistantMessage)
+        addMessage(targetConversationId, assistantMessage)
         setStreamingMessage('')
         setLoading(false)
         setError('')
@@ -91,24 +109,43 @@ const ChatWindow = ({ conversationId, userId }: ChatWindowProps) => {
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!input.trim() || !llmConfig || !wsConnected) return
-
-    // Add user message to UI
-    const userMessage = {
-      id: `user-${Date.now()}`,
-      role: 'user' as const,
-      content: input,
-      timestamp: new Date().toISOString(),
-    }
-    addMessage(conversationId, userMessage)
+    if (!input.trim() || !llmConfig || loading) return
 
     const message = input
     setInput('')
     setError('')
 
-    // Send via WebSocket
-    if (wsClientRef.current) {
+    try {
+      let targetId = conversationId
+
+      // Claude-style: lazily create the conversation on the first message.
+      if (!targetId) {
+        setLoading(true)
+        const newConv = await apiClient.createConversation(userId)
+        targetId = newConv.id
+        onConversationCreated(targetId, newConv.title || 'New Conversation')
+        await connectWebSocket(targetId)
+        setLoading(false)
+      }
+
+      if (!wsClientRef.current?.isConnected()) {
+        setError('Not connected. Please try again.')
+        return
+      }
+
+      const userMessage = {
+        id: `user-${Date.now()}`,
+        role: 'user' as const,
+        content: message,
+        timestamp: new Date().toISOString(),
+      }
+      addMessage(targetId, userMessage)
+
       wsClientRef.current.send(message, true)
+    } catch (err) {
+      console.error('Failed to send message:', err)
+      setError('Failed to start conversation. Please try again.')
+      setLoading(false)
     }
   }
 
@@ -121,11 +158,11 @@ const ChatWindow = ({ conversationId, userId }: ChatWindowProps) => {
           <div className="flex items-center gap-2">
             <div
               className={`h-2 w-2 rounded-full ${
-                wsConnected ? 'bg-green-500' : 'bg-red-500'
+                !conversationId ? 'bg-gray-400' : wsConnected ? 'bg-green-500' : 'bg-red-500'
               }`}
             />
             <span className="text-xs text-gray-600">
-              {wsConnected ? 'Connected' : 'Disconnected'}
+              {!conversationId ? 'Ready' : wsConnected ? 'Connected' : 'Disconnected'}
             </span>
           </div>
         </div>
@@ -152,21 +189,19 @@ const ChatWindow = ({ conversationId, userId }: ChatWindowProps) => {
                 </div>
               </div>
             )}
-            {error && (
-              <div className="flex justify-center">
-                <div className="bg-red-50 text-red-700 px-4 py-2 rounded-lg text-sm">
-                  {error}
-                </div>
-              </div>
-            )}
             <div ref={messagesEndRef} />
           </>
+        )}
+        {error && (
+          <div className="flex justify-center">
+            <div className="bg-red-50 text-red-700 px-4 py-2 rounded-lg text-sm">{error}</div>
+          </div>
         )}
       </div>
 
       {/* Input Area */}
       <div className="border-t border-gray-200 p-6 bg-white">
-        {!wsConnected && (
+        {conversationId && !wsConnected && (
           <div className="mb-3 p-3 bg-yellow-50 border border-yellow-200 rounded-lg text-sm text-yellow-800">
             WebSocket disconnected. Attempting to reconnect...
           </div>
@@ -177,12 +212,12 @@ const ChatWindow = ({ conversationId, userId }: ChatWindowProps) => {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Type your message..."
-            disabled={loading || !llmConfig || !wsConnected}
+            disabled={loading || !llmConfig}
             className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100"
           />
           <button
             type="submit"
-            disabled={loading || !llmConfig || !input.trim() || !wsConnected}
+            disabled={loading || !llmConfig || !input.trim()}
             className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-400"
           >
             {loading ? '⏳ Sending...' : 'Send'}

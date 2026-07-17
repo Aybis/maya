@@ -97,7 +97,7 @@ async def websocket_chat(
                     conversation_id=conversation_id,
                     role="user",
                     content=user_message,
-                    metadata={"rag_used": use_rag},
+                    message_metadata={"rag_used": use_rag},
                 )
                 db.add(user_msg)
                 db.commit()
@@ -140,7 +140,7 @@ async def websocket_chat(
                     conversation_id=conversation_id,
                     role="assistant",
                     content=full_response,
-                    metadata={
+                    message_metadata={
                         "provider": llm_config.provider,
                         "model": llm_config.model,
                         "rag_context_used": use_rag,

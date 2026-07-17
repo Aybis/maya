@@ -18,6 +18,16 @@ Welcome to the Maya AI Chat Application documentation. All comprehensive guides 
 | **[PLAN.md](./PLAN.md)** | Technical architecture and system design |
 | **[RAG_IMPLEMENTATION.md](./RAG_IMPLEMENTATION.md)** | Advanced RAG pipeline: retrieval, reranking, embedding |
 
+## ⚙️ LLM Configuration Guides
+
+**OpenRouter** (100+ LLM models access) ⭐ NEW:
+| Guide | Purpose |
+|-------|---------|
+| **[OPENROUTER_SUMMARY.md](./OPENROUTER_SUMMARY.md)** | What's been added + quick overview |
+| **[OPENROUTER_QUICK_REFERENCE.md](./OPENROUTER_QUICK_REFERENCE.md)** | 30-second quick start |
+| **[OPENROUTER_GUIDE.md](./OPENROUTER_GUIDE.md)** | Complete setup + model catalog |
+| **[OPENROUTER_INTEGRATION.md](./OPENROUTER_INTEGRATION.md)** | Code-level integration details |
+
 ## 📋 Status & Details
 
 | Guide | Purpose |

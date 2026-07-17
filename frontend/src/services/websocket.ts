@@ -13,10 +13,11 @@ export class WebSocketClient {
   private reconnectAttempts = 0
   private maxReconnectAttempts = 5
   private reconnectDelay = 3000
+  private intentionalDisconnect = false
 
   constructor(token: string, conversationId: string) {
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-    const apiUrl = process.env.REACT_APP_API_URL || 'http://localhost:8000'
+    const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000'
     const wsUrl = apiUrl.replace(/^http/, 'ws')
     this.url = `${wsUrl}/ws/chat/${conversationId}?token=${token}`
     this.token = token
@@ -56,7 +57,9 @@ export class WebSocketClient {
         this.ws.onclose = () => {
           console.log('WebSocket disconnected')
           onClose()
-          this.attemptReconnect(onMessage, onError, onClose)
+          if (!this.intentionalDisconnect) {
+            this.attemptReconnect(onMessage, onError, onClose)
+          }
         }
       } catch (error) {
         reject(error)
